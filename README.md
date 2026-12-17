@@ -4,7 +4,7 @@
 
 > 關掉網頁或拔掉 USB 後，只要 UNO 還有供電，自動警報和排風仍會照常運作。
 
-目前版本為韌體 1.2.3。版本更動見 [CHANGELOG.md](CHANGELOG.md)，硬體接線、測試結果與待解決問題見 [docs/hardware-status.md](docs/hardware-status.md)。
+目前版本為韌體 1.2.3。版本更動見 [CHANGELOG.md](CHANGELOG.md)，硬體接線、測試結果與待辦事項見 [docs/hardware-status.md](docs/hardware-status.md)。
 
 ## 資料夾結構
 
