@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>潔淨室 IPA 洩漏監控系統</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-title">潔淨室 IPA 洩漏監控系統</div>
+    <div class="brand-sub">Cleanroom IPA Leak Detection &amp; Smart Exhaust</div>
+  </div>
+  <nav class="tabs">
+    <button data-page="monitor" class="active">即時監控</button>
+    <button data-page="analysis">數據分析</button>
+    <button data-page="history">歷史紀錄</button>
+    <button data-page="settings">系統設定</button>
+  </nav>
+  <div class="conn">
+    <span id="connDot" class="dot"></span>
+    <div>
+      <div id="connText">尚未連線</div>
+      <div id="connSub" class="muted small">—</div>
+    </div>
+  </div>
+</header>
+
+<div id="simBanner" class="sim-banner hidden">模擬模式：以下為程式產生的模擬資料，並非實際量測結果</div>
+<div id="staleBanner" class="stale-banner hidden"></div>
+
+<main>
+<!-- ======================= 即時監控 ======================= -->
+<section id="page-monitor" class="page active">
+  <div id="warnBox" class="warn-box hidden"></div>
+
+  <div class="cards" id="cards">
+    <div class="card" data-ch="va"><div class="card-label">MQ-3 原始電壓 Va <span class="pin">A1</span></div><div class="card-val">—</div></div>
+    <div class="card" data-ch="vb"><div class="card-label">電橋參考電壓 Vb <span class="pin">A3</span></div><div class="card-val">—</div></div>
+    <div class="card" data-ch="vd"><div class="card-label">電橋差動電壓 Va − Vb</div><div class="card-val">—</div></div>
+    <div class="card" data-ch="vamp"><div class="card-label">儀表放大器輸出 <span class="pin">A2</span></div><div class="card-val">—</div></div>
+    <div class="card accent" data-ch="vf"><div class="card-label">RC 濾波後電壓 <span class="pin">A0</span></div><div class="card-val">—</div></div>
+    <div class="card" data-ch="dv"><div class="card-label">相對背景變化 ΔV</div><div class="card-val">—</div><div class="card-foot" id="baseFoot">背景 — V</div></div>
+    <div class="card conc" id="concCard"><div class="card-label">酒精濃度估計 <span class="pin">A1</span></div><div class="card-val na">—</div><div class="card-foot" id="concFoot">Rs — kΩ</div></div>
+  </div>
+
+  <div class="grid-main">
+    <div class="panel chart-panel">
+      <div class="panel-head">
+        <h3>即時電壓曲線</h3>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="rangeSeg">
+          <button data-sec="30">30 秒</button>
+          <button data-sec="60" class="active">60 秒</button>
+          <button data-sec="300">5 分鐘</button>
+          <button data-sec="0">完整紀錄</button>
+        </div>
+        <button id="btnPause" class="btn">暫停</button>
+        <label class="chk"><input type="checkbox" id="chkAuto" checked> 自動縮放</label>
+        <label class="chk"><input type="checkbox" id="chkTh" checked> 閾值線</label>
+        <button id="btnClear" class="btn">清除曲線</button>
+      </div>
+      <div class="chart-wrap"><canvas id="liveChart"></canvas></div>
+      <div class="muted small">閾值線 = 背景電壓 + 閾值，套用在 A0（濾波後電壓）。</div>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        <h3>系統狀態</h3>
+        <div id="alarmBox" class="alarm lvl-x">
+          <div id="alarmTitle" class="alarm-title">無資料</div>
+          <div id="alarmSub" class="alarm-sub">—</div>
+        </div>
+        <div class="kv"><span>最後更新</span><b id="lastUpdate">—</b></div>
+        <div class="kv"><span>控制模式</span><b id="modeText">—</b></div>
+        <div class="kv"><span>LM393 硬體警報</span><b id="hwText">未啟用</b></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>設備控制狀態</h3>
+          <button id="btnMode" class="btn small">切換為手動測試</button>
+        </div>
+        <div class="muted small" style="margin-bottom:8px">顯示 Arduino 回傳的控制輸出（腳位狀態），不代表已確認設備實際運轉。</div>
+        <div class="devs" id="devs">
+          <div class="dev" data-dev="0"><span class="lamp y"></span><span class="dev-name">黃色 LED <span class="pin">D2</span></span><b class="dev-state">—</b><button class="btn tiny" disabled>切換</button></div>
+          <div class="dev" data-dev="1"><span class="lamp r"></span><span class="dev-name">紅燈（繼電器）<span class="pin">D5</span></span><b class="dev-state">—</b><button class="btn tiny" disabled>切換</button></div>
+          <div class="dev" data-dev="2"><span class="lamp b"></span><span class="dev-name">蜂鳴器 <span class="pin">D4</span></span><b class="dev-state">—</b><button class="btn tiny" disabled>切換</button></div>
+          <div class="dev" data-dev="3"><span class="lamp f"></span><span class="dev-name">排風扇（繼電器）<span class="pin">D5</span></span><b class="dev-state">—</b><button class="btn tiny" disabled>切換</button></div>
+        </div>
+        <div id="manualNote" class="muted small hidden">手動測試模式：紅燈與排風扇共用 D5 繼電器，會一起切換。二級警報時紅燈、蜂鳴器與排風扇強制開啟；2 分鐘沒有操作會自動回到自動模式。</div>
+      </div>
+
+      <div class="panel">
+        <h3>實驗記錄</h3>
+        <div class="kv"><span>狀態</span><b id="recState">未記錄</b></div>
+        <div class="kv"><span>檔案</span><b id="recFile" class="small">—</b></div>
+        <div class="row">
+          <button id="btnRecStart" class="btn primary">開始記錄</button>
+          <button id="btnRecStop" class="btn">停止記錄</button>
+          <button id="btnRecClear" class="btn">清除紀錄</button>
+        </div>
+        <div class="row">
+          <input id="markText" type="text" placeholder="事件名稱，例如：放入 IPA" maxlength="60">
+          <button id="btnMark" class="btn">標記事件</button>
+        </div>
+        <div class="row quick-marks">
+          <button class="btn tiny" data-mark="開始接觸 IPA">開始接觸 IPA</button>
+          <button class="btn tiny" data-mark="移除 IPA">移除 IPA</button>
+          <button class="btn tiny" data-mark="開啟通風">開啟通風</button>
+        </div>
+        <a id="btnExport" class="btn block" href="/api/export.csv">匯出 CSV</a>
+      </div>
+
+      <div class="panel hidden" id="simPanel">
+        <h3>模擬控制</h3>
+        <label class="field">模擬氣體使 Va 上升 <b id="simGasVal">0.000 V</b>
+          <input type="range" id="simGas" min="0" max="2.5" step="0.01" value="0"></label>
+        <div class="row">
+          <button class="btn tiny" data-gas="0">乾淨空氣</button>
+          <button class="btn tiny" data-gas="0.15">輕微洩漏</button>
+          <button class="btn tiny" data-gas="0.4">嚴重洩漏</button>
+          <button class="btn tiny" data-gas="2.0">放大器飽和</button>
+        </div>
+        <label class="field">模擬實際增益 <input type="number" id="simGain" step="0.01" value="3.00"></label>
+        <div class="muted small">Va 上升時間常數 6 s、恢復 25 s，用來測試反應與恢復時間分析。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 數據分析 ======================= -->
+<section id="page-analysis" class="page">
+  <div class="panel">
+    <div class="panel-head">
+      <h3>資料來源</h3>
+      <div class="row">
+        <button id="anLoadCurrent" class="btn">載入目前記錄</button>
+        <select id="anHistSel"><option value="">— 選擇歷史紀錄 —</option></select>
+        <button id="anLoadHist" class="btn">載入</button>
+        <label class="btn">上傳 CSV<input type="file" id="anUpload" accept=".csv" hidden></label>
+      </div>
+    </div>
+    <div id="anInfo" class="muted">尚未載入資料。先在即時監控頁「開始記錄」，或選擇歷史紀錄。</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h3>電壓曲線</h3>
+      <div class="legend" id="anLegend"></div>
+    </div>
+    <div class="toolbar">
+      <span>分析區間</span>
+      <input type="number" id="anT0" step="0.1" class="num"> ~ <input type="number" id="anT1" step="0.1" class="num"> 秒
+      <button id="anAll" class="btn tiny">全部</button>
+      <button id="anZoom" class="btn tiny">縮放到區間</button>
+      <button id="anUnzoom" class="btn tiny">取消縮放</button>
+      <span class="muted small">在圖上點擊：依序設定區間起點 / 終點</span>
+    </div>
+    <div class="chart-wrap tall"><canvas id="anChart"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h3>統計（分析區間內）</h3>
+      <table class="tbl" id="anStats"><thead><tr><th>通道</th><th>點數</th><th>平均</th><th>最大</th><th>最小</th><th>標準差</th><th>峰對峰</th></tr></thead><tbody></tbody></table>
+      <div class="muted small">電壓單位 V，濃度單位 mg/L（低於 0.05 mg/L 的推算值僅供參考）。標準差與峰對峰可用來比較濾波前（A2）與濾波後（A0）的雜訊，請選在訊號穩定的區段。</div>
+      <div id="anNoise" class="result"></div>
+    </div>
+
+    <div class="panel">
+      <h3>實際增益計算</h3>
+      <div class="row">
+        <label class="field inline">輸出通道
+          <select id="gainOut"><option value="vamp">放大後 A2</option><option value="vf">濾波後 A0</option></select></label>
+        <label class="field inline">排除 |Va−Vb| &lt; <input type="number" id="gainMinVd" value="0.02" step="0.005" class="num"> V</label>
+        <button id="btnGain" class="btn primary">計算</button>
+      </div>
+      <div id="gainResult" class="result">以「訊號變化量」做線性回歸：ΔV<sub>out</sub> = G × Δ(Va−Vb)，自動排除飽和點與過小的差動輸入。</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>反應時間 / 恢復時間</h3>
+    <div class="grid-3">
+      <div>
+        <label class="field">分析通道
+          <select id="rtCh"><option value="vf">濾波後 A0</option><option value="vamp">放大後 A2</option><option value="va">MQ-3 原始 A1</option><option value="conc">酒精濃度估計（mg/L）</option></select></label>
+        <label class="field">事件標記（快速帶入時間）<select id="rtEvents"><option value="">—</option></select></label>
+      </div>
+      <div>
+        <h4>反應（接觸 IPA）</h4>
+        <label class="field">實驗起點 t₀ (s) <input type="number" id="rtT0" step="0.1"></label>
+        <label class="field">背景值 V₀ (V) <input type="number" id="rtV0" step="0.001" placeholder="空白 = t₀ 前 5 秒平均"></label>
+        <label class="field">穩態值 V<sub>ss</sub> (V) <input type="number" id="rtVss" step="0.001" placeholder="空白 = 區間內最大值"></label>
+        <button id="btnResp" class="btn primary">計算反應時間</button>
+      </div>
+      <div>
+        <h4>恢復（移除 IPA）</h4>
+        <label class="field">移除時間 t₁ (s) <input type="number" id="rcT1" step="0.1"></label>
+        <label class="field">峰值 V<sub>p</sub> (V) <input type="number" id="rcVp" step="0.001" placeholder="空白 = t₁ 前 2 秒平均"></label>
+        <label class="field">背景值 V₀ (V) <input type="number" id="rcV0" step="0.001" placeholder="空白 = 使用反應計算的 V₀"></label>
+        <button id="btnRec" class="btn primary">計算恢復時間</button>
+      </div>
+    </div>
+    <div id="rtResult" class="result"></div>
+    <div class="muted small">定義：T10 / T50 / T90 為訊號從 t₀ 起第一次達到 V₀ + 10% / 50% / 90% × (V<sub>ss</sub> − V₀) 的時間。恢復時間為從 t₁ 起訊號回落 90%（降到 V<sub>p</sub> − 90% × (V<sub>p</sub> − V₀)）所需時間。若區間內有飽和，穩態值會被低估，結果僅供參考。</div>
+  </div>
+</section>
+
+<!-- ======================= 歷史紀錄 ======================= -->
+<section id="page-history" class="page">
+  <div class="panel">
+    <div class="panel-head">
+      <h3>歷史紀錄</h3>
+      <button id="histRefresh" class="btn">重新整理</button>
+    </div>
+    <div class="muted small">檔案儲存在 server/data 資料夾，可直接用 Excel 開啟。</div>
+    <table class="tbl" id="histTbl"><thead><tr><th>檔名</th><th>建立時間</th><th>大小</th><th>操作</th></tr></thead><tbody></tbody></table>
+  </div>
+</section>
+
+<!-- ======================= 系統設定 ======================= -->
+<section id="page-settings" class="page">
+  <div class="grid-2">
+    <div class="panel">
+      <h3>Arduino 連線</h3>
+      <div class="row">
+        <select id="portSel"></select>
+        <button id="btnPorts" class="btn">掃描</button>
+      </div>
+      <div class="row">
+        <label class="field inline">鮑率 <input type="number" id="baud" value="115200" class="num"></label>
+        <button id="btnConnect" class="btn primary">連線</button>
+        <button id="btnDisconnect" class="btn">斷線</button>
+      </div>
+      <hr>
+      <div class="row">
+        <button id="btnSim" class="btn warn">啟動模擬模式</button>
+        <span class="muted small">未接 Arduino 時用來測試網頁；資料會明確標示為「模擬」。</span>
+      </div>
+      <div class="kv"><span>韌體版本</span><b id="fwText">—</b></div>
+      <div class="kv"><span>資料格式錯誤次數</span><b id="errText">0</b></div>
+    </div>
+
+    <div class="panel">
+      <h3>背景電壓校正</h3>
+      <div class="muted small">請在乾淨空氣、MQ-3 預熱至少 3～5 分鐘、讀值穩定後再校正。Arduino 會平均 A0 的讀值作為背景電壓。</div>
+      <div class="kv"><span>目前背景電壓</span><b id="baseText">—</b></div>
+      <div class="kv"><span>目前 A0</span><b id="a0Now">—</b></div>
+      <div class="row">
+        <label class="field inline">平均筆數 <input type="number" id="calN" value="30" min="5" max="200" class="num"></label>
+        <button id="btnCal" class="btn primary">執行背景校正</button>
+      </div>
+      <div class="row">
+        <label class="field inline">手動輸入 <input type="number" id="baseManual" step="0.001" class="num"> V</label>
+        <button id="btnBaseSet" class="btn">套用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h3>警報參數（Arduino 端）</h3>
+      <div class="muted small">閾值皆為「A0 − 背景電壓」的變化量。需滿足 二級 &gt; 一級 &gt; 解除 ≥ 0（遲滯）。</div>
+      <div class="form-grid">
+        <label>一級警報閾值 (V)<input type="number" id="cfgTh1" step="0.01"></label>
+        <label>二級警報閾值 (V)<input type="number" id="cfgTh2" step="0.01"></label>
+        <label>警報解除閾值 (V)<input type="number" id="cfgThr" step="0.01"></label>
+        <label>警報持續時間 (ms)<input type="number" id="cfgHold" step="100"></label>
+        <label>解除等待時間 (ms)<input type="number" id="cfgRel" step="100"></label>
+        <label>數據採樣間隔 (ms)<input type="number" id="cfgInt" step="10"></label>
+        <label>ADC 參考電壓 (V)<input type="number" id="cfgVref" step="0.001"></label>
+        <label class="chk"><input type="checkbox" id="cfgRlow"> 繼電器低電位觸發</label>
+      </div>
+      <h4>已接線的類比通道</h4>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="chA0" checked disabled> A0 濾波後</label>
+        <label class="chk"><input type="checkbox" id="chA1"> A1 MQ-3 原始</label>
+        <label class="chk"><input type="checkbox" id="chA2"> A2 放大後</label>
+        <label class="chk"><input type="checkbox" id="chA3"> A3 Vb</label>
+        <label class="chk"><input type="checkbox" id="cfgLm"> D6 LM393</label>
+      </div>
+      <div class="muted small">沒有接線的通道請不要勾選；浮接腳位會讀到雜亂數值。</div>
+      <div class="row">
+        <button id="btnCfgApply" class="btn primary">套用到 Arduino</button>
+        <button id="btnCfgSave" class="btn">套用並寫入 EEPROM（斷電保存）</button>
+        <button id="btnCfgRead" class="btn">重新讀取</button>
+        <button id="btnCfgDef" class="btn">回復預設值</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>分析參數（網頁端）</h3>
+      <label class="field">儀表放大器理論增益
+        <div class="row">
+          <select id="gainPreset"><option value="2">2 倍</option><option value="3">3 倍</option><option value="custom">自訂</option></select>
+          <input type="number" id="gainCustom" step="0.01" class="num">
+        </div>
+      </label>
+      <label class="field">飽和判斷餘裕 (V)：距離 ADC 上限多少以內視為飽和
+        <input type="number" id="satMargin" step="0.01" class="num"></label>
+      <label class="field">顯示小數位數 <input type="number" id="decimals" min="1" max="5" class="num"></label>
+      <button id="btnSrvSave" class="btn primary">儲存</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h3>酒精濃度估算（MQ-3 datasheet 曲線）</h3>
+      <div class="muted small">C = A × (Rs / R0)<sup>B</sup>，Rs = RL × (Vc − Va) / Va。需要接 A1（MQ-3 AO）。R0 依 datasheet 定義為「0.4 mg/L 酒精中的 Rs」，所以用乾淨空氣的 Rs 除以 datasheet 圖中 Air 線的比值（約 60）求得。結果是依 datasheet 典型曲線推算的估計值，未用標準酒精氣體校正。<br><b>參數與濃度計算都在 Arduino 上</b>：LCD1602 與網頁顯示同一個值，儲存或校正後會自動寫入 EEPROM。</div>
+      <div class="form-grid">
+        <label>負載電阻 RL (kΩ)<input type="number" id="cRl" step="0.01"></label>
+        <label>MQ-3 供電 Vc (V)<input type="number" id="cVc" step="0.001"></label>
+        <label>乾淨空氣 Rs/R0<input type="number" id="cAir" step="1"></label>
+        <label>R0 (kΩ)<input type="number" id="cR0" step="0.001" placeholder="尚未校正"></label>
+        <label>係數 A (mg/L)<input type="number" id="cA" step="0.01"></label>
+        <label>指數 B<input type="number" id="cB" step="0.01"></label>
+        <label>量程下限 (mg/L)<input type="number" id="cMin" step="0.01" title="datasheet：0.05 mg/L"></label>
+      </div>
+      <div class="muted small">低於量程下限時：網頁與 CSV 仍顯示計算值並標示「僅供參考」，LCD 顯示「&lt;下限」。datasheet 量程為 0.05～10 mg/L。</div>
+      <div class="kv"><span>Arduino 上的 R0</span><b id="cCalInfo">—</b></div>
+      <div class="kv"><span>目前 A1 / Rs</span><b id="cNow">—</b></div>
+      <div class="kv"><span>LCD1602</span><b id="lcdText">—</b></div>
+      <div class="row">
+        <button id="btnConcSave" class="btn">儲存參數到 Arduino</button>
+        <label class="field inline">平均筆數 <input type="number" id="cCalN" value="30" min="5" max="200" class="num"></label>
+        <button id="btnConcCal" class="btn primary">乾淨空氣校正 R0</button>
+      </div>
+      <div class="muted small">校正前請確認：MQ-3 已充分預熱（datasheet 建議 24 小時以上）、周圍沒有酒精，且 A1 讀值穩定。datasheet 量測範圍為 0.05～10 mg/L，超出範圍會標示出來。</div>
+    </div>
+
+    <div class="panel">
+      <h3>通訊紀錄</h3>
+      <div id="logBox" class="logbox"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/js/chart.js"></script>
+<script src="/static/js/app.js"></script>
+<script src="/static/js/analysis.js"></script>
+</body>
+</html>

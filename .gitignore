@@ -1,0 +1,11 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# 實驗記錄（網站自動產生）
+server/data/
+
+# 本機設定與燒錄備份
+.claude/
+firmware/backup_*/

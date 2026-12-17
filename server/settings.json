@@ -1,0 +1,13 @@
+{
+  "gain": 1.2,
+  "decimals": 3,
+  "sat_margin": 0.03,
+  "rl_kohm": 1.94,
+  "vc": 5.0,
+  "air_ratio": 60.0,
+  "conc_a": 0.4,
+  "conc_b": -1.43,
+  "r0_kohm": 0.33477,
+  "rs_air_kohm": 20.0864,
+  "r0_time": "2026-12-15 19:22:17"
+}
