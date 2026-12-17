@@ -4,11 +4,15 @@
 
 > 關掉網頁或拔掉 USB 後，只要 UNO 還有供電，自動警報和排風仍會照常運作。
 
+目前版本為韌體 1.2.3。版本更動見 [CHANGELOG.md](CHANGELOG.md)，硬體接線、測試結果與待解決問題見 [docs/hardware-status.md](docs/hardware-status.md)。
+
 ## 資料夾結構
 
 ```
 感測器期末專題/
 ├─ start.bat                      Windows 一鍵啟動
+├─ CHANGELOG.md                   版本更動紀錄
+├─ docs/hardware-status.md        硬體接線與目前狀況
 ├─ firmware/ipa_monitor/          Arduino UNO 韌體（I2C 款 LCD 需安裝 LiquidCrystal I2C）
 └─ server/
    ├─ app.py                      Flask 後端（Serial、SSE、模擬器、CSV）
@@ -57,7 +61,7 @@ py -3 app.py
 2. 在 **已接線的類比通道** 勾選實際有接線的 A1、A2、A3，按「套用到 Arduino」。
 3. 用三用電表量 UNO 的 5V 腳，把實際值填進「ADC 參考電壓」。
 4. MQ-3 預熱至少 3～5 分鐘，在乾淨空氣中按「執行背景校正」。
-5. 依照實測結果設定警報閾值，按「寫入 EEPROM」，設定就會在斷電後保留。
+5. 依照實測結果設定警報閾值，按「套用並寫入 EEPROM」，設定就會在斷電後保留。
 6. 回到 **即時監控**，按「開始記錄」開始實驗。用「標記事件」記下例如「開始接觸 IPA」「移除 IPA」的時間點。
 7. 到 **數據分析** 載入記錄，計算實際增益、雜訊、T90 反應時間和恢復時間。
 
